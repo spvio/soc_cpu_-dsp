@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 module rst #(parameter MAX = 10)(input logic clk,input logic sw, output logic rst);
 
 logic[15:0] counter;

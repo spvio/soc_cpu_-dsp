@@ -20,8 +20,10 @@ initial begin
     $dumpvars(0, testbench);
 
     program_address = 0;
-    test_flushing();
-    //test_st_ld();
+    if ($test$plusargs("TEST_ST_LD"))
+        test_st_ld();
+    else
+        test_flushing();
     $finish;
 
 end
@@ -163,10 +165,7 @@ task automatic put_instruction(
     input logic [31:0] instruction
 );
 begin
-    dut.memory_inst.BRAM[address]     = instruction[31:24];
-    dut.memory_inst.BRAM[address + 1] = instruction[23:16];
-    dut.memory_inst.BRAM[address + 2] = instruction[15:8];
-    dut.memory_inst.BRAM[address + 3] = instruction[7:0];
+    dut.memory_inst.BRAM[address >> 2] = instruction;
 end
 endtask
 
@@ -241,12 +240,7 @@ begin
         if(dut.r_memory === instruction) begin
             @(posedge clk);
             #1ps;
-            stored_value = {
-                dut.memory_inst.BRAM[expected_address],
-                dut.memory_inst.BRAM[expected_address + 1],
-                dut.memory_inst.BRAM[expected_address + 2],
-                dut.memory_inst.BRAM[expected_address + 3]
-            };
+            stored_value = dut.memory_inst.BRAM[expected_address >> 2];
 
             assert(stored_value === expected_value) begin
                 $display(

@@ -1,5 +1,11 @@
+`timescale 1ns/1ps
+
 //tying everything together
-module cpu(input clk, input sw);
+module cpu(
+    input  logic        clk,
+    input  logic        sw,
+    output logic [7:0]  debug_pc
+);
 logic[31:0] ir;
 logic[31:0] pc;
 logic ir_load;
@@ -16,6 +22,10 @@ logic[31:0] alu_bus;
 logic branch_taken;
 logic branch;
 logic stall;
+
+// Make processor progress visible on hardware and prevent an implementation
+// tool from removing a design whose original top level had no outputs.
+assign debug_pc = pc[27:20];
 
 //REGISTER --> ALU
 logic[31:0] rs1val;

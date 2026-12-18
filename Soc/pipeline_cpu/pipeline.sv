@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 //reg_w is only 1'b1 during a LOAD
 
 

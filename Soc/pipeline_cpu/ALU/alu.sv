@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 //alu_out,(wire) --> alu_out(register)
 
 //consildations stage

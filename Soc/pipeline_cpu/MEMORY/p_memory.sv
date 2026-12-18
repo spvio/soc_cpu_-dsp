@@ -1,75 +1,47 @@
-
-module memory(
-input clk, 
-input rst, 
-input stall,
-input branch_taken,
-input ir_load,
-input   logic[15:0] memory_ctrl,
-input   logic[31:0] pc_bus,
-input   logic[31:0] address_bus, 
-input   logic[31:0] data_in, 
-output  logic[31:0] data_out, 
-output  logic[31:0] ir);
-
-logic[7:0] BRAM[0:4095];
-parameter NOP = 32'b0;
+`timescale 1ns/1ps
+//last 2 bytes are byte on bus
 
 
-always_ff@(posedge clk) begin 
-        
-    if(memory_ctrl[6]) begin
-        if(memory_ctrl[5]) begin
-            case (memory_ctrl[14:12])
-                3'b000: data_out <= {{24{BRAM[address_bus][7]}}, BRAM[address_bus]};
-                3'b001: data_out <= {{16{BRAM[address_bus][7]}},
-                                      BRAM[address_bus], BRAM[address_bus + 1]};
-                3'b010: data_out <= {BRAM[address_bus],
-                                      BRAM[address_bus + 1],
-                                      BRAM[address_bus + 2],
-                                      BRAM[address_bus + 3]};
-                3'b100: data_out <= {24'b0, BRAM[address_bus]};
-                3'b101: data_out <= {16'b0, BRAM[address_bus],
-                                      BRAM[address_bus + 1]};
-                default: data_out <= 32'b0;
-            endcase
-        end
-        else begin
-            case (memory_ctrl[14:12])
-                3'b000: BRAM[address_bus] <= data_in[7:0];
-                3'b001: {BRAM[address_bus],
-                          BRAM[address_bus + 1]} <= data_in[15:0];
-                3'b010: {BRAM[address_bus],
-                          BRAM[address_bus + 1],
-                          BRAM[address_bus + 2],
-                          BRAM[address_bus + 3]} <= data_in;
-                default: ;
-            endcase
-        
+
+//little endian 
+module BRAM(
+    input  logic        clk,
+    input  logic        we_a, //write enable port a
+    input  logic        we_b, //write enable port b
+    input  logic[11:0]  addr_a,
+    input  logic[11:0]  addr_b,
+    input  logic[31:0]  w_data_a, //write data a
+    input  logic[31:0]  w_data_b, //write data b
+    input  logic[3:0]   byte_en,  //byte enable
+    output logic[31:0]  rd_data_a,
+    output logic[31:0]  rd_data_b   //essentially MDR
+);
+
+//4Kib = 2^2 * 2^10 = 2^12
+//block ram 
+(* ram_style = "block" *)  
+logic [31:0] memory [0:1023];
+
+//Port A(fetch)
+always_ff @(posedge clk) begin
+    if(we_a) begin 
+        memory[addr_a[11:2]] <= w_data_a;
     end
-end
+    rd_data_a <= memory[addr_a[11:2]];
 end
 
-always_ff@(posedge clk) begin : FETCH
-    if (rst) begin
-        ir <= NOP;
+//Port B(load/store)
+always @(posedge clk) begin
+    if(we_b) begin 
+        if(byte_en[0]) memory[addr_b[11:2]][7:0]   <= w_data_b[7:0];
+        if(byte_en[1]) memory[addr_b[11:2]][15:8]  <= w_data_b[15:8];
+        if(byte_en[2]) memory[addr_b[11:2]][23:16] <= w_data_b[23:16];
+        if(byte_en[3]) memory[addr_b[11:2]][31:24] <= w_data_b[31:24];
     end
-    else if(branch_taken) begin 
-        ir <= NOP;
-    end
-
-    else begin 
-    if(ir_load && !(stall)) begin 
-        ir  <=  {BRAM[pc_bus], 
-        BRAM[pc_bus+1],
-        BRAM[pc_bus +2], 
-        BRAM[pc_bus +3]};
-    end
-
-
-    end
+    rd_data_b <= memory[addr_b[11:2]];
 end
 
 
 
-endmodule
+
+endmodule 

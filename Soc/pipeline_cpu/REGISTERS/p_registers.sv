@@ -1,3 +1,5 @@
+`timescale 1ns/1ps
+
 //consolidation
 module registers(input clk, input rst, input logic ir_load, input logic branch_taken, input logic stall, input logic[1:0] src2_fwd, input logic[15:0] writeback_ctrl, input logic[31:0] r_writeback, input logic[31:0] r_execute, input logic[31:0] alu_result, input logic[31:0] alu_bus, input logic[31:0] alu_mem, output logic[31:0] data_in, output logic[31:0] rs1val, output logic[31:0] rs2val, output logic[31:0] pc);
   pc pc_inst(.clk(clk), .rst(rst), .ir_load(ir_load), .branch_taken(branch_taken), .stall(stall), .alu_bus(alu_bus), .r_execute(r_execute), .pc(pc));
