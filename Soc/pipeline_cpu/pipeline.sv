@@ -316,44 +316,6 @@ end
 
 
 
-//FORWARD
-always_comb begin: FORWARD
-    // Default to the register-file operands.
-    src1_fwd = '0;
-    src2_fwd = '0;
-
-    // EX/MEM has priority because it contains the newer result.
-    if (memory_ctrl.reg_wr &&
-        (r_memory[11:7] != 5'd0) &&
-        (r_execute[19:15] == r_memory[11:7])) begin
-        src1_fwd.MEM_EXEC = 1'b1;
-        src1_fwd.EXEC_WB  = 1'b0;
-    end
-    else if (writeback_ctrl.reg_wr &&
-             (r_writeback[11:7] != 5'd0) &&
-             (r_execute[19:15] == r_writeback[11:7])) begin
-        src1_fwd.MEM_EXEC = 1'b0;
-        src1_fwd.EXEC_WB  = 1'b1;
-    end
-
-    // An immediate instruction does not use rs2 as an ALU operand.
-    if (execute_ctrl.src2 || r_execute[6:0] == 7'h23 || execute_ctrl.isbranch) begin
-        if (memory_ctrl.reg_wr &&
-            (r_memory[11:7] != 5'd0) &&
-            (r_execute[24:20] == r_memory[11:7])) begin
-            src2_fwd.MEM_EXEC = 1'b1;
-            src2_fwd.EXEC_WB  = 1'b0;
-        end
-        else if (writeback_ctrl.reg_wr &&
-                 (r_writeback[11:7] != 5'd0) &&
-                 (r_execute[24:20] == r_writeback[11:7])) begin
-            src2_fwd.MEM_EXEC = 1'b0;
-            src2_fwd.EXEC_WB  = 1'b1;
-        end
-    end
-end
-
-
 
 
 

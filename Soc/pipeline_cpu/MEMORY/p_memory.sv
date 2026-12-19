@@ -31,7 +31,7 @@ always_ff @(posedge clk) begin
 end
 
 //Port B(load/store)
-always @(posedge clk) begin
+always_ff @(posedge clk) begin
     if(we_b) begin 
         if(byte_en[0]) memory[addr_b[11:2]][7:0]   <= w_data_b[7:0];
         if(byte_en[1]) memory[addr_b[11:2]][15:8]  <= w_data_b[15:8];

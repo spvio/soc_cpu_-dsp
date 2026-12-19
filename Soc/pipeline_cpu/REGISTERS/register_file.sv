@@ -8,54 +8,40 @@ endmodule
 
                                                         //memory(LD)          //alu(ADD,etc)               
 module register_file(
-input  logic        clk,  
-input  logic[1:0]   src2_fwd,
-input  logic[15:0]  writeback_ctrl,
-input  logic[31:0]  r_writeback,
-input  logic[31:0]  r_execute,
-input  logic[31:0]  alu_wb,
-input  logic[31:0]  alu_mem,
-output logic[31:0]  strval, 
-output logic[31:0]  rs1val, 
-output logic[31:0]  rs2val);
+input  logic        clk, 
+input  logic[4:0]   reg1,
+input  logic[4:0]   reg2, 
+
+input  logic         we; //write enable
+
+input  logic[4:0]   reg_w,
+input  logic[4:0]   reg_e,
+input  logic[31:0]  wb_val,
+
+
+output logic[31:0]  reg_val1, 
+output logic[31:0]  reg_val2);
 
 logic[31:0] REGISTERS[0:31];
 logic[31:0] out;
+
+
+/*Testing Purposes*/
 initial begin 
     for(integer i =0; i < 32; i = i+1) REGISTERS[i] = i;
 end
 
-//TODO protect against garbage.. : && writing into the zeroth register)
+/*dual port*/
 always_ff@(posedge clk) begin 
-    if(writeback_ctrl[7] && (r_writeback[11:7] != 5'b0)) begin 
-        //3 input mux
-        REGISTERS[r_writeback[11:7]] <= alu_wb;
-    
-    end 
+    if(we_wb) REGISTERS[reg_w] <= wb_val;
 
+    /*start of exec stage*/
+    reg_val1 <= REGISTERS[reg1];
+    reg_val2 <= REGISTERS[reg2];
 end
 
 
-
-
-always_comb begin : STORE
-    out = REGISTERS[r_execute[24:20]];
-    case (src2_fwd)
-        2'b10: out = alu_mem;
-        2'b01: out = alu_wb;
-        default: ;
-    endcase
-end
-
-always_ff @(posedge clk) begin
-    strval <= out;
-end
-
-
-assign rs1val     = REGISTERS[r_execute[19:15]];
-assign rs2val     = REGISTERS[r_execute[24:20]];
-
-endmodule 
+endmoudle 
 
 
 module pc(input clk, 

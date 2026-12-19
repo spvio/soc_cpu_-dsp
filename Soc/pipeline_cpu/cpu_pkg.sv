@@ -10,8 +10,9 @@ typedef struct packed {
 } control_t;
 
 typedef enum logic[1:0] {
-    MEM_EXC = 2'b00;
-    WB_EXC  = 2'b01;
+    NO_BYPASS = 2'b00;
+    MEM_EXC = 2'b01;
+    WB_EXC  = 2'b10;
     EXC_EXC = 2'b11;
 }forward_t;
 
