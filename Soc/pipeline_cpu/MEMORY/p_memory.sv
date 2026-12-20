@@ -1,4 +1,5 @@
 `timescale 1ns/1ps
+import cpu_pkg::*;
 //last 2 bytes are byte on bus
 
 
@@ -45,3 +46,45 @@ end
 
 
 endmodule 
+
+module memory(
+    input  logic        clk,
+    input  logic [31:0] pc,
+    input  logic [31:0] data_address,
+    input  logic [31:0] store_data,
+    input  control_t    memory_ctrl,
+    output logic [31:0] ir,
+    output logic [31:0] load_data
+);
+
+logic [31:0] rd_data_b;
+logic [31:0] w_data_b;
+logic [3:0]  byte_en;
+
+BRAM bram_inst(
+    .clk(clk),
+    .we_a(memory_ctrl.we_a),
+    .we_b(memory_ctrl.we_b),
+    .addr_a(pc[11:0]),
+    .addr_b(data_address[11:0]),
+    .w_data_a(32'd0),
+    .w_data_b(w_data_b),
+    .byte_en(byte_en),
+    .rd_data_a(ir),
+    .rd_data_b(rd_data_b)
+);
+
+LSU lsu_inst(
+    .rd_data_b(rd_data_b),
+    .st_addr(data_address),
+    .st_data(store_data),
+    .sign_extend(memory_ctrl.sign_extend),
+    .st_type(memory_ctrl.mem_type),
+    .ld_type(memory_ctrl.mem_type),
+    .ld_addr(data_address[1:0]),
+    .w_data_b(w_data_b),
+    .ld_data(load_data),
+    .byte_en(byte_en)
+);
+
+endmodule

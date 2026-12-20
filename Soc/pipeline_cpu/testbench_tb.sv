@@ -165,7 +165,7 @@ task automatic put_instruction(
     input logic [31:0] instruction
 );
 begin
-    dut.memory_inst.BRAM[address >> 2] = instruction;
+    dut.memory_inst.bram_inst.memory[address >> 2] = instruction;
 end
 endtask
 
@@ -188,7 +188,7 @@ begin
     found = 1'b0;
     for(cycles = 0; cycles < 50; cycles = cycles + 1) begin 
         @(posedge clk);
-        if(dut.r_writeback === instruction) begin 
+        if(dut.writeback_ir === instruction) begin
             #1ps;
             @(posedge clk)
             assert (dut.register_inst.register_file_inst.REGISTERS[expected_rd] === expected_value) begin
@@ -237,10 +237,10 @@ begin
     for(cycles = 0; cycles < 100; cycles = cycles + 1) begin
         @(posedge clk);
 
-        if(dut.r_memory === instruction) begin
+        if(dut.memory_ir === instruction) begin
             @(posedge clk);
             #1ps;
-            stored_value = dut.memory_inst.BRAM[expected_address >> 2];
+            stored_value = dut.memory_inst.bram_inst.memory[expected_address >> 2];
 
             assert(stored_value === expected_value) begin
                 $display(
@@ -287,7 +287,7 @@ begin
     for (cycles = 0; cycles < 1000; cycles = cycles + 1) begin
         @(posedge clk);
 
-        if (dut.r_memory === instruction) begin
+        if (dut.memory_ir === instruction) begin
             @(posedge clk);
             #1ps;
 

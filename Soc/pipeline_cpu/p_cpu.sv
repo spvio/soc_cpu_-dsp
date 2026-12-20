@@ -1,68 +1,150 @@
 `timescale 1ns/1ps
 
-//tying everything together
+import cpu_pkg::*;
+
 module cpu(
-    input  logic        clk,
-    input  logic        sw,
-    output logic [7:0]  debug_pc
+    input  logic       clk,
+    input  logic       sw,
+    output logic [7:0] debug_pc
 );
-logic[31:0] ir;
-logic[31:0] pc;
-logic ir_load;
 
-//RST(POWER_UP).. 
 logic rst;
-
-//CPU <--> MEMORY
-logic[31:0] data_out;
-logic[31:0] data_in;
-//internal bus
-logic[31:0] alu_bus;
-
-logic branch_taken;
-logic branch;
 logic stall;
+logic branch;
 
-// Make processor progress visible on hardware and prevent an implementation
-// tool from removing a design whose original top level had no outputs.
-assign debug_pc = pc[27:20];
+logic [31:0] pc_value;
+logic [31:0] ir;
+logic [31:0] ir_fetch;
+logic [31:0] execute_ir;
+logic [31:0] memory_ir;
+logic [31:0] writeback_ir;
+logic [31:0] imm_execute;
+logic [31:0] execute_pc;
+logic [31:0] alu_result;
+logic [31:0] alu_mem;
+logic [31:0] alu_wb;
+logic [31:0] mem_pc;
+logic [31:0] load_data;
+logic [31:0] wb_value;
+logic [31:0] reg_val1;
+logic [31:0] reg_val2;
+logic [31:0] execute_src1;
+logic [31:0] execute_src2;
+logic [31:0] store_data_mem;
 
-//REGISTER --> ALU
-logic[31:0] rs1val;
-logic[31:0] rs2val;
+control_t ir_dec_ctrl;
+control_t dec_exc_ctrl;
+control_t exc_mem_ctrl;
+control_t mem_wb_ctrl;
 
+assign debug_pc = pc_value[27:20];
 
-//important.. pipeline registers
-logic[31:0] r_execute;
-logic[31:0] r_memory;
-logic[31:0] r_writeback;
-logic[31:0] alu_mem;
-logic[31:0] alu_wb;
-logic[31:0] wb_value;
-logic[31:0] imm_execute;
-logic[31:0] execute_pc;
-logic[31:0] mem_pc;
-logic[1:0] src1_fwd;
-logic[1:0] src2_fwd;
+always_ff @(posedge clk) begin : INSTRUCTION_REGISTER
+    if (rst)
+        ir <= 32'd0;
+    else if (!stall)
+        ir <= ir_fetch;
+end
 
-//control signal pipeline:
-logic[15:0] execute_ctrl;
-logic[15:0] memory_ctrl;
-logic[15:0] writeback_ctrl;
-
-// Select the value that the MEM/WB stage actually writes back.
-always_comb begin
-    case (writeback_ctrl[1:0])
-        2'b01:   wb_value = data_out;
-        2'b10:   wb_value = mem_pc;
+always_comb begin : WRITEBACK_SELECT
+    case (mem_wb_ctrl.wb_sel)
+        WB_LOAD: wb_value = load_data;
+        WB_PC4:  wb_value = mem_pc;
         default: wb_value = alu_wb;
     endcase
 end
 
+rst rst_inst(
+    .clk(clk),
+    .sw(sw),
+    .rst(rst)
+);
 
-rst rst_inst(.clk(clk), .sw(sw), .rst(rst));
-pipeline pipeline_inst(.clk(clk), .rst(rst), .ir(ir), .alu_bus(alu_bus), .pc(pc), .branch(branch), .branch_taken(branch_taken), .ir_load(ir_load), .execute_ctrl_out(execute_ctrl), .memory_ctrl_out(memory_ctrl), .writeback_ctrl_out(writeback_ctrl), .r_execute(r_execute), .r_memory(r_memory), .r_writeback(r_writeback), .alu_mem(alu_mem), .alu_wb(alu_wb), .imm_execute(imm_execute), .execute_pc(execute_pc), .src1_fwd_out(src1_fwd), .src2_fwd_out(src2_fwd), .mem_pc_out(mem_pc), .stall(stall));
-memory memory_inst(.clk(clk), .rst(rst), .stall(stall), .branch_taken(branch_taken), .ir_load(ir_load), .memory_ctrl(memory_ctrl), .pc_bus(pc), .address_bus(alu_mem), .data_in(data_in), .data_out(data_out), .ir(ir));
-registers register_inst(.clk(clk), .rst(rst), .ir_load(ir_load), .branch_taken(branch_taken), .stall(stall), .src2_fwd(src2_fwd), .writeback_ctrl(writeback_ctrl), .r_writeback(r_writeback), .r_execute(r_execute), .alu_result(wb_value), .alu_bus(alu_bus), .alu_mem(alu_mem), .data_in(data_in), .pc(pc), .rs1val(rs1val), .rs2val(rs2val));
-alu alu_inst(.execute_pc(execute_pc), .execute_ctrl(execute_ctrl), .r_execute(r_execute), .imm_execute(imm_execute), .rs1val(rs1val), .rs2val(rs2val), .src1_fwd(src1_fwd), .src2_fwd(src2_fwd), .alu_mem(alu_mem), .alu_wb(wb_value), .alu_out(alu_bus), .branch(branch));
+pc pc_inst(
+    .clk(clk),
+    .rst(rst),
+    .stall(stall),
+    .fetch_ctrl(FETCH_ctrl),
+    .pc(pc_value)
+);
+
+pipeline pipeline_inst(
+    .clk(clk),
+    .rst(rst),
+    .stall(stall),
+    .ir(ir),
+    .pc(pc_value),
+    .alu_result(alu_result),
+    .execute_store_data(execute_src2),
+    .ir_dec_ctrl(ir_dec_ctrl),
+    .dec_exc_ctrl(dec_exc_ctrl),
+    .exc_mem_ctrl(exc_mem_ctrl),
+    .mem_wb_ctrl(mem_wb_ctrl),
+    .execute_ir(execute_ir),
+    .memory_ir(memory_ir),
+    .writeback_ir(writeback_ir),
+    .imm_execute(imm_execute),
+    .execute_pc(execute_pc),
+    .alu_mem(alu_mem),
+    .alu_wb(alu_wb),
+    .store_data_mem(store_data_mem),
+    .mem_pc(mem_pc)
+);
+
+memory memory_inst(
+    .clk(clk),
+    .pc(pc_value),
+    .data_address(alu_mem),
+    .store_data(store_data_mem),
+    .memory_ctrl(exc_mem_ctrl),
+    .ir(ir_fetch),
+    .load_data(load_data)
+);
+
+registers register_inst(
+    .clk(clk),
+    .reg1(ir[19:15]),
+    .reg2(ir[24:20]),
+    .we(mem_wb_ctrl.wb),
+    .reg_w(writeback_ir[11:7]),
+    .wb_val(wb_value),
+    .reg_val1(reg_val1),
+    .reg_val2(reg_val2)
+);
+
+harzards hazard_inst(
+    .src1(ir[19:15]),
+    .src2(ir[24:20]),
+    .we_e(dec_exc_ctrl.wb),
+    .load_en(dec_exc_ctrl.load_en),
+    .reg_e(execute_ir[11:7]),
+    .stall(stall)
+);
+
+fwd_network forwarding_inst(
+    .i_src1(reg_val1),
+    .i_src2(reg_val2),
+    .mem_val(alu_mem),
+    .wb_val(wb_value),
+    .reg_src1(execute_ir[19:15]),
+    .reg_src2(execute_ir[24:20]),
+    .reg_m(memory_ir[11:7]),
+    .reg_w(writeback_ir[11:7]),
+    .we_m(exc_mem_ctrl.wb),
+    .we_w(mem_wb_ctrl.wb),
+    .o_src1(execute_src1),
+    .o_src2(execute_src2)
+);
+
+alu alu_inst(
+    .execute_pc(execute_pc),
+    .execute_ctrl(dec_exc_ctrl),
+    .execute_ir(execute_ir),
+    .imm_execute(imm_execute),
+    .rs1val(execute_src1),
+    .rs2val(execute_src2),
+    .alu_out(alu_result),
+    .branch(branch)
+);
+
 endmodule

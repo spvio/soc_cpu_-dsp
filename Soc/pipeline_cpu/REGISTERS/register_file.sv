@@ -1,78 +1,53 @@
 `timescale 1ns/1ps
 
-//consolidation
-module registers(input clk, input rst, input logic ir_load, input logic branch_taken, input logic stall, input logic[1:0] src2_fwd, input logic[15:0] writeback_ctrl, input logic[31:0] r_writeback, input logic[31:0] r_execute, input logic[31:0] alu_result, input logic[31:0] alu_bus, input logic[31:0] alu_mem, output logic[31:0] data_in, output logic[31:0] rs1val, output logic[31:0] rs2val, output logic[31:0] pc);
-  pc pc_inst(.clk(clk), .rst(rst), .ir_load(ir_load), .branch_taken(branch_taken), .stall(stall), .alu_bus(alu_bus), .r_execute(r_execute), .pc(pc));
-  register_file register_file_inst(.clk(clk), .src2_fwd(src2_fwd), .writeback_ctrl(writeback_ctrl), .r_writeback(r_writeback), .r_execute(r_execute), .alu_wb(alu_result), .alu_mem(alu_mem), .strval(data_in), .rs1val(rs1val), .rs2val(rs2val));
-endmodule 
+module registers(
+    input  logic        clk,
+    input  logic [4:0]  reg1,
+    input  logic [4:0]  reg2,
+    input  logic        we,
+    input  logic [4:0]  reg_w,
+    input  logic [31:0] wb_val,
+    output logic [31:0] reg_val1,
+    output logic [31:0] reg_val2
+);
 
-                                                        //memory(LD)          //alu(ADD,etc)               
+register_file register_file_inst(
+    .clk(clk),
+    .reg1(reg1),
+    .reg2(reg2),
+    .we(we),
+    .reg_w(reg_w),
+    .wb_val(wb_val),
+    .reg_val1(reg_val1),
+    .reg_val2(reg_val2)
+);
+
+endmodule
+
 module register_file(
-input  logic        clk, 
-input  logic[4:0]   reg1,
-input  logic[4:0]   reg2, 
+    input  logic        clk,
+    input  logic [4:0]  reg1,
+    input  logic [4:0]  reg2,
+    input  logic        we,
+    input  logic [4:0]  reg_w,
+    input  logic [31:0] wb_val,
+    output logic [31:0] reg_val1,
+    output logic [31:0] reg_val2
+);
 
-input  logic         we; //write enable
+logic [31:0] REGISTERS [0:31];
 
-input  logic[4:0]   reg_w,
-input  logic[4:0]   reg_e,
-input  logic[31:0]  wb_val,
-
-
-output logic[31:0]  reg_val1, 
-output logic[31:0]  reg_val2);
-
-logic[31:0] REGISTERS[0:31];
-logic[31:0] out;
-
-
-/*Testing Purposes*/
-initial begin 
-    for(integer i =0; i < 32; i = i+1) REGISTERS[i] = i;
+initial begin
+    for (integer i = 0; i < 32; i = i + 1)
+        REGISTERS[i] = i;
 end
 
-/*dual port*/
-always_ff@(posedge clk) begin 
-    if(we_wb) REGISTERS[reg_w] <= wb_val;
+always_ff @(posedge clk) begin
+    if (we)
+        REGISTERS[reg_w] <= wb_val;
 
-    /*start of exec stage*/
     reg_val1 <= REGISTERS[reg1];
     reg_val2 <= REGISTERS[reg2];
 end
 
-
-endmoudle 
-
-
-module pc(input clk, 
-input rst, 
-input ir_load,
-input logic branch_taken, 
-input logic stall, 
-input logic[31:0] alu_bus, 
-input logic[31:0] r_execute, 
-output logic[31:0] pc);
-
-//use priority encoder again
-always_ff @(posedge clk) begin
-    if (rst) begin
-        pc <= 32'd0;
-    end //rst = 0;
-    else begin 
-        if (branch_taken) begin
-            pc <= (r_execute[6:0] == 7'h67)
-            ? (alu_bus & 32'hffff_fffe)
-            : alu_bus;
-        end
-
-        else begin 
-            if (ir_load && !stall) begin
-                pc <= pc + 32'd4;
-            end
-        end
-    end  
-end
-endmodule;
-
-
- 
+endmodule

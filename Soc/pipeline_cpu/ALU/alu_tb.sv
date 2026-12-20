@@ -1,30 +1,23 @@
 `timescale 1ns/1ps
+import cpu_pkg::*;
 
 module alu_test;
 logic [31:0] execute_pc;
-logic [15:0] execute_ctrl;
-logic [31:0] r_execute;
+control_t    execute_ctrl;
+logic [31:0] execute_ir;
 logic [31:0] imm_execute;
 logic [31:0] rs1val;
 logic [31:0] rs2val;
-logic [1:0]  src1_fwd;
-logic [1:0]  src2_fwd;
-logic [31:0] alu_mem;
-logic [31:0] alu_wb;
 logic [31:0] alu_out;
 logic        branch;
 
 alu dut (
     .execute_pc(execute_pc),
     .execute_ctrl(execute_ctrl),
-    .r_execute(r_execute),
+    .execute_ir(execute_ir),
     .imm_execute(imm_execute),
     .rs1val(rs1val),
     .rs2val(rs2val),
-    .src1_fwd(src1_fwd),
-    .src2_fwd(src2_fwd),
-    .alu_mem(alu_mem),
-    .alu_wb(alu_wb),
     .alu_out(alu_out),
     .branch(branch)
 );
@@ -36,7 +29,7 @@ task automatic check_branch(
     input logic expected
 );
 begin
-    execute_ctrl[14:12] = funct3;
+    execute_ctrl.func3 = funct3;
     rs1val = lhs;
     rs2val = rhs;
     #1;
@@ -49,14 +42,10 @@ endtask
 initial begin
     execute_pc   = 32'h0000_0100;
     execute_ctrl = '0;
-    r_execute    = '0;
+    execute_ir   = '0;
     imm_execute  = 32'd8;
     rs1val       = '0;
     rs2val       = '0;
-    src1_fwd     = '0;
-    src2_fwd     = '0;
-    alu_mem      = '0;
-    alu_wb       = '0;
 
     check_branch(3'b000, 32'd5, 32'd5, 1'b1);          // BEQ
     check_branch(3'b001, 32'd5, 32'd6, 1'b1);          // BNE
