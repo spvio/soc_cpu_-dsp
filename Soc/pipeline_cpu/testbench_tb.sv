@@ -44,7 +44,13 @@ initial begin
         $dumpfile("wave.vcd");
         $dumpvars(0, testbench);
         if ($test$plusargs("TEST_ST_LD"))
-        test_st_ld();
+            test_st_ld();
+        else if ($test$plusargs("TEST_MEM_ALIGNMENT"))
+            test_mem_alignment();
+        else if ($test$plusargs("TEST_FW_ST"))
+            test_fw_st();
+        else if ($test$plusargs("TEST_FW_ALU"))
+            test_fw_alu();
         else
             test_flushing();
     end
@@ -260,8 +266,8 @@ begin
     for(cycles = 0; cycles < 100; cycles = cycles + 1) begin
         @(posedge clk);
 
-        if(dut.memory_ir === instruction) begin
-            @(posedge clk);
+        // BRAM commits the EX store on this edge.
+        if(dut.execute_ir === instruction) begin
             #1ps;
             stored_value = dut.memory_inst.bram_inst.memory[expected_address >> 2];
 
@@ -291,7 +297,7 @@ begin
     if(!found)
         $fatal(
             1,
-            "TIMEOUT: SW instruction %h never reached memory",
+            "TIMEOUT: SW instruction %h never reached execute",
             instruction
         );
 end
@@ -391,6 +397,36 @@ task automatic test_st_ld();
     expect_writeback(rv_add(1,6,7), 1, 26);
     join
 endtask 
+
+task automatic test_mem_alignment();
+    dut.memory_inst.bram_inst.memory[64] = 32'h80fe7f01;
+    dut.memory_inst.bram_inst.memory[65] = 32'h11223344;
+    dut.memory_inst.bram_inst.memory[66] = 32'd260;
+
+    // Alternate width, signedness and byte offset on consecutive requests.
+    emit({12'd259, 5'd0, 3'b000, 5'd8,  7'h03}); // LB
+    emit({12'd258, 5'd0, 3'b101, 5'd9,  7'h03}); // LHU
+    emit({12'd258, 5'd0, 3'b001, 5'd10, 7'h03}); // LH
+    emit({12'd259, 5'd0, 3'b100, 5'd11, 7'h03}); // LBU
+    // Forward each load into the following store, preserving untouched lanes.
+    emit({7'd8, 5'd11, 5'd0, 3'b000, 5'd5, 7'h23}); // SB x11,261(x0)
+    emit(rv_lw(12, 0, 256));
+    emit({7'd8, 5'd12, 5'd0, 3'b001, 5'd6, 7'h23}); // SH x12,262(x0)
+    emit(rv_lw(13, 0, 264));
+    emit(rv_lw(14, 13, 0)); // Load-to-address dependency
+    emit(rv_add(15, 14, 11));
+    emit(rv_jal(0, 0));
+    start();
+    repeat (50) @(posedge clk);
+    if (dut.register_inst.register_file_inst.REGISTERS[8]  !== 32'hffffff80 ||
+        dut.register_inst.register_file_inst.REGISTERS[9]  !== 32'h000080fe ||
+        x10_debug !== 32'hffff80fe || x11_debug !== 32'h00000080 ||
+        dut.memory_inst.bram_inst.memory[65] !== 32'h7f018044 ||
+        dut.register_inst.register_file_inst.REGISTERS[14] !== 32'h7f018044 ||
+        dut.register_inst.register_file_inst.REGISTERS[15] !== 32'h7f0180c4)
+        $fatal(1, "Mixed-width memory or load dependency mismatch");
+    $display("PASS: mixed-width loads, partial stores and load dependencies");
+endtask
 
 task automatic test_branch_flush_failure();
     emit(rv_nop());

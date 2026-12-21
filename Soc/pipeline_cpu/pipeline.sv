@@ -10,7 +10,7 @@ module pipeline(
     input  logic [31:0] ir,
     input  logic [31:0] pc,
     input  logic [31:0] alu_result,
-    input  logic [31:0] execute_store_data,
+    input  logic [31:0] load_data,
     output control_t    ir_dec_ctrl,
     output control_t    dec_exc_ctrl,
     output control_t    exc_mem_ctrl,
@@ -22,7 +22,7 @@ module pipeline(
     output logic [31:0] execute_pc,
     output logic [31:0] alu_mem,
     output logic [31:0] alu_wb,
-    output logic [31:0] store_data_mem,
+    output logic [31:0] load_wb,
     output logic [31:0] wb_pc
 );
 
@@ -191,7 +191,7 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         writeback_pc    <= 32'd0;
         alu_mem         <= 32'd0;
         alu_wb          <= 32'd0;
-        store_data_mem  <= 32'd0;
+        load_wb         <= 32'd0;
     end else begin
         flush          <= redirect_taken;
         exc_mem_ctrl   <= dec_exc_ctrl;
@@ -202,7 +202,7 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         writeback_pc   <= memory_pc;
         alu_mem        <= alu_result;
         alu_wb         <= alu_mem;
-        store_data_mem <= execute_store_data;
+        load_wb        <= load_data;
 
         if (redirect_taken || flush) begin
             dec_exc_ctrl <= NOP_ctrl;

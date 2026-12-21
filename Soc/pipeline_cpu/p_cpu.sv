@@ -29,12 +29,12 @@ logic [31:0] alu_wb;
 logic [31:0] wb_pc;
 logic [31:0] redirect_target;
 logic [31:0] load_data;
+logic [31:0] load_wb;
 logic [31:0] wb_value;
 logic [31:0] reg_val1;
 logic [31:0] reg_val2;
 logic [31:0] execute_src1;
 logic [31:0] execute_src2;
-logic [31:0] store_data_mem;
 logic [31:0] debug_reg_value;
 
 control_t ir_dec_ctrl;
@@ -53,7 +53,7 @@ assign redirect_target = (jump_taken && (execute_ir[6:0] == 7'h67))
 
 always_comb begin : WRITEBACK_SELECT
     case (mem_wb_ctrl.wb_sel)
-        WB_LOAD: wb_value = load_data;
+        WB_LOAD: wb_value = load_wb;
         WB_PC4:  wb_value = wb_pc + 32'd4;
         default: wb_value = alu_wb;
     endcase
@@ -84,7 +84,7 @@ pipeline pipeline_inst(
     .ir(ir_fetch),
     .pc(pc_value),
     .alu_result(alu_result),
-    .execute_store_data(execute_src2),
+    .load_data(load_data),
     .ir_dec_ctrl(ir_dec_ctrl),
     .dec_exc_ctrl(dec_exc_ctrl),
     .exc_mem_ctrl(exc_mem_ctrl),
@@ -96,7 +96,7 @@ pipeline pipeline_inst(
     .execute_pc(execute_pc),
     .alu_mem(alu_mem),
     .alu_wb(alu_wb),
-    .store_data_mem(store_data_mem),
+    .load_wb(load_wb),
     .wb_pc(wb_pc)
 );
 
@@ -106,11 +106,12 @@ memory #(
     .clk(clk),
     .stall(stall),
     .pc(pc_value),
-    .data_address(alu_mem),
-    .receive_address(alu_wb),
-    .store_data(store_data_mem),
-    .request_ctrl(exc_mem_ctrl),
-    .receive_ctrl(mem_wb_ctrl),
+    // BRAM samples the EX request on the same edge that updates alu_mem.
+    .data_address(alu_result),
+    .store_data(execute_src2),
+    .request_ctrl(dec_exc_ctrl),
+    .receive_address(alu_mem),
+    .receive_ctrl(exc_mem_ctrl),
     .ir(ir_fetch),
     .load_data(load_data)
 );
