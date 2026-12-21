@@ -2,10 +2,12 @@
 
 import cpu_pkg::*;
 
-module cpu(
+module cpu #(
+    parameter PROGRAM_FILE = ""
+)(
     input  logic       clk,
     input  logic       sw,
-    output logic [7:0] debug_pc
+    output logic [7:0] debug_led
 );
 
 logic rst;
@@ -33,6 +35,7 @@ logic [31:0] reg_val2;
 logic [31:0] execute_src1;
 logic [31:0] execute_src2;
 logic [31:0] store_data_mem;
+logic [31:0] debug_reg_value;
 
 control_t ir_dec_ctrl;
 control_t dec_exc_ctrl;
@@ -40,7 +43,7 @@ control_t exc_mem_ctrl;
 control_t mem_wb_ctrl;
 control_t fetch_control;
 
-assign debug_pc = pc_value[27:20];
+assign debug_led = debug_reg_value[7:0];
 assign fetch_control = make_fetch_ctrl();
 assign branch_taken = dec_exc_ctrl.isbranch && branch_condition;
 assign jump_taken = dec_exc_ctrl.jump;
@@ -97,7 +100,9 @@ pipeline pipeline_inst(
     .wb_pc(wb_pc)
 );
 
-memory memory_inst(
+memory #(
+    .INIT_FILE(PROGRAM_FILE)
+) memory_inst(
     .clk(clk),
     .stall(stall),
     .pc(pc_value),
@@ -118,7 +123,8 @@ registers register_inst(
     .reg_w(writeback_ir[11:7]),
     .wb_val(wb_value),
     .reg_val1(reg_val1),
-    .reg_val2(reg_val2)
+    .reg_val2(reg_val2),
+    .debug_led(debug_reg_value)
 );
 
 harzards hazard_inst(

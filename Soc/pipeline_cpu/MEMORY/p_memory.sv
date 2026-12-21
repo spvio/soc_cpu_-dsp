@@ -5,7 +5,9 @@ import cpu_pkg::*;
 
 
 //little endian 
-module BRAM(
+module BRAM #(
+    parameter INIT_FILE = ""
+)(
     input  logic        clk,
     input  logic        stall,
     input  logic        we_a, //write enable port a
@@ -23,6 +25,11 @@ module BRAM(
 //block ram 
 (* ram_style = "block" *)  
 logic [31:0] memory [0:1023];
+
+initial begin
+    if (INIT_FILE != "")
+        $readmemh(INIT_FILE, memory);
+end
 
 //Port A(fetch)
 always_ff @(posedge clk) begin
@@ -50,7 +57,9 @@ end
 
 endmodule 
 
-module memory(
+module memory #(
+    parameter INIT_FILE = ""
+)(
     input  logic        clk,
     input  logic        stall,
     input  logic [31:0] pc,
@@ -67,7 +76,9 @@ logic [31:0] rd_data_b;
 logic [31:0] w_data_b;
 logic [3:0]  byte_en;
 
-BRAM bram_inst(
+BRAM #(
+    .INIT_FILE(INIT_FILE)
+) bram_inst(
     .clk(clk),
     .stall(stall),
     .we_a(request_ctrl.we_a),
