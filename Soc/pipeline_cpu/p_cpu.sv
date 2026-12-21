@@ -12,6 +12,7 @@ logic rst;
 logic stall;
 logic branch_condition;
 logic branch_taken;
+logic jump_taken;
 
 logic [31:0] pc_value;
 logic [31:0] ir_fetch;
@@ -23,7 +24,8 @@ logic [31:0] execute_pc;
 logic [31:0] alu_result;
 logic [31:0] alu_mem;
 logic [31:0] alu_wb;
-logic [31:0] mem_pc;
+logic [31:0] wb_pc;
+logic [31:0] redirect_target;
 logic [31:0] load_data;
 logic [31:0] wb_value;
 logic [31:0] reg_val1;
@@ -41,11 +43,15 @@ control_t fetch_control;
 assign debug_pc = pc_value[27:20];
 assign fetch_control = make_fetch_ctrl();
 assign branch_taken = dec_exc_ctrl.isbranch && branch_condition;
+assign jump_taken = dec_exc_ctrl.jump;
+assign redirect_target = (jump_taken && (execute_ir[6:0] == 7'h67))
+                       ? {alu_result[31:1], 1'b0}
+                       : alu_result;
 
 always_comb begin : WRITEBACK_SELECT
     case (mem_wb_ctrl.wb_sel)
         WB_LOAD: wb_value = load_data;
-        WB_PC4:  wb_value = mem_pc;
+        WB_PC4:  wb_value = wb_pc + 32'd4;
         default: wb_value = alu_wb;
     endcase
 end
@@ -61,8 +67,9 @@ pc pc_inst(
     .rst(rst),
     .stall(stall),
     .branch_taken(branch_taken),
+    .jump(jump_taken),
     .fetch_ctrl(fetch_control),
-    .branch_target(alu_result),
+    .branch_target(redirect_target),
     .pc(pc_value)
 );
 
@@ -87,7 +94,7 @@ pipeline pipeline_inst(
     .alu_mem(alu_mem),
     .alu_wb(alu_wb),
     .store_data_mem(store_data_mem),
-    .mem_pc(mem_pc)
+    .wb_pc(wb_pc)
 );
 
 memory memory_inst(

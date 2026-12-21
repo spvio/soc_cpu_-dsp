@@ -23,7 +23,7 @@ module pipeline(
     output logic [31:0] alu_mem,
     output logic [31:0] alu_wb,
     output logic [31:0] store_data_mem,
-    output logic [31:0] mem_pc
+    output logic [31:0] wb_pc
 );
 
 logic [31:0] imm_decode;
@@ -31,8 +31,10 @@ logic [31:0] fetch_pc;
 logic [31:0] memory_pc;
 logic [31:0] writeback_pc;
 logic        flush;
+logic        redirect_taken;
 
-assign mem_pc = writeback_pc;
+assign wb_pc = writeback_pc;
+assign redirect_taken = branch_taken || dec_exc_ctrl.jump;
 
 always_comb begin : DECODE
     ir_dec_ctrl = NOP_ctrl;
@@ -115,6 +117,9 @@ always_comb begin : DECODE
             ir_dec_ctrl.src2     = 1'b0;
         end
 
+
+
+        // Jump is unconditional.
         7'h6f: begin : JAL_J_TYPE
             ir_dec_ctrl.pc_en  = 1'b1;
             ir_dec_ctrl.jump   = 1'b1;
@@ -176,8 +181,7 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         alu_wb          <= 32'd0;
         store_data_mem  <= 32'd0;
     end else begin
-       
-        flush          <= branch_taken;
+        flush          <= redirect_taken;
         exc_mem_ctrl   <= dec_exc_ctrl;
         mem_wb_ctrl    <= exc_mem_ctrl;
         memory_ir      <= execute_ir;
@@ -188,7 +192,7 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         alu_wb         <= alu_mem;
         store_data_mem <= execute_store_data;
 
-        if (branch_taken || flush) begin
+        if (redirect_taken || flush) begin
             dec_exc_ctrl <= NOP_ctrl;
             execute_ir   <= 32'd0;
             imm_execute  <= 32'd0;
