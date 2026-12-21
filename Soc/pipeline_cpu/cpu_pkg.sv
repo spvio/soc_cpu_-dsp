@@ -44,6 +44,8 @@ typedef struct packed {
     logic [3:0] func4;
     logic       wb;
     wb_sel_t    wb_sel;
+    logic       uses_rs1;
+    logic       uses_rs2;
     logic       src1;
     logic       src2;
 } control_t;

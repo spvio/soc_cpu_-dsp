@@ -42,8 +42,9 @@ initial begin
         REGISTERS[i] = i;
 end
 
+/*discard results if JALR = 0*/
 always_ff @(posedge clk) begin
-    if (we)
+    if (we & (reg_w != 0))
         REGISTERS[reg_w] <= wb_val;
 
     reg_val1 <= REGISTERS[reg1];

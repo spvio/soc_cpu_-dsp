@@ -47,6 +47,8 @@ always_comb begin : DECODE
             ir_dec_ctrl.func4       = 4'b0000;
             ir_dec_ctrl.wb          = 1'b1;
             ir_dec_ctrl.wb_sel      = WB_LOAD;
+            ir_dec_ctrl.uses_rs1    = 1'b1;
+            ir_dec_ctrl.uses_rs2    = 1'b0;
             ir_dec_ctrl.src1        = 1'b1;
             ir_dec_ctrl.src2        = 1'b0;
             ir_dec_ctrl.sign_extend = !ir[14];
@@ -61,6 +63,8 @@ always_comb begin : DECODE
             ir_dec_ctrl.pc_en = 1'b1;
             ir_dec_ctrl.we_b  = 1'b1;
             ir_dec_ctrl.func4 = 4'b0000;
+            ir_dec_ctrl.uses_rs1 = 1'b1;
+            ir_dec_ctrl.uses_rs2 = 1'b1;
             ir_dec_ctrl.src1  = 1'b1;
             ir_dec_ctrl.src2  = 1'b0;
             case (ir[13:12])
@@ -75,6 +79,8 @@ always_comb begin : DECODE
             ir_dec_ctrl.func4  = {1'b0, ir[14:12]};
             ir_dec_ctrl.wb     = 1'b1;
             ir_dec_ctrl.wb_sel = WB_ALU;
+            ir_dec_ctrl.uses_rs1 = 1'b1;
+            ir_dec_ctrl.uses_rs2 = 1'b0;
             ir_dec_ctrl.src1   = 1'b1;
             ir_dec_ctrl.src2   = 1'b0;
         end
@@ -87,6 +93,8 @@ always_comb begin : DECODE
             };
             ir_dec_ctrl.wb     = 1'b1;
             ir_dec_ctrl.wb_sel = WB_ALU;
+            ir_dec_ctrl.uses_rs1 = 1'b1;
+            ir_dec_ctrl.uses_rs2 = 1'b1;
             ir_dec_ctrl.src1   = 1'b1;
             ir_dec_ctrl.src2   = 1'b1;
         end
@@ -113,6 +121,8 @@ always_comb begin : DECODE
             ir_dec_ctrl.pc_en    = 1'b1;
             ir_dec_ctrl.isbranch = 1'b1;
             ir_dec_ctrl.func4    = 4'b0000;
+            ir_dec_ctrl.uses_rs1 = 1'b1;
+            ir_dec_ctrl.uses_rs2 = 1'b1;
             ir_dec_ctrl.src1     = 1'b0;
             ir_dec_ctrl.src2     = 1'b0;
         end
@@ -136,6 +146,8 @@ always_comb begin : DECODE
             ir_dec_ctrl.func4  = 4'b0000;
             ir_dec_ctrl.wb     = 1'b1;
             ir_dec_ctrl.wb_sel = WB_PC4;
+            ir_dec_ctrl.uses_rs1 = 1'b1;
+            ir_dec_ctrl.uses_rs2 = 1'b0;
             ir_dec_ctrl.src1   = 1'b1;
             ir_dec_ctrl.src2   = 1'b0;
         end

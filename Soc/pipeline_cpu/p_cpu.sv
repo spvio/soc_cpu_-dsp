@@ -125,6 +125,8 @@ harzards hazard_inst(
     .we_e(dec_exc_ctrl.wb),
     .load_en(dec_exc_ctrl.load_en),
     .reg_e(execute_ir[11:7]),
+    .uses_rs1(ir_dec_ctrl.uses_rs1),
+    .uses_rs2(ir_dec_ctrl.uses_rs2),
     .stall(stall)
 );
 
