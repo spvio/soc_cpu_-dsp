@@ -133,6 +133,84 @@ Development-time simulations have covered:
 - Consecutive DSP frames
 - FFT impulse response across all 256 bins
 
+## Vivado Utilization and Timing Reports
+
+The batch script `scripts/vivado_reports.tcl` synthesizes and implements the CPU
+or DSP, then writes LUT, flip-flop, BRAM, DSP-slice, clock, and timing reports.
+Run it from the repository root and replace the example part with the exact part
+number shown for your FPGA in Vivado.
+
+```bash
+# CPU at a requested 100 MHz (10 ns period)
+vivado -mode batch -source scripts/vivado_reports.tcl \
+  -tclargs cpu xc7a35tcpg236-1 10.0
+
+# DSP at 100 MHz with a 3.429 MHz I2S bit clock
+vivado -mode batch -source scripts/vivado_reports.tcl \
+  -tclargs dsp xc7a35tcpg236-1 10.0 291.63
+```
+
+Reports are written under `build/vivado_reports/cpu/` or
+`build/vivado_reports/dsp/`. The main results are:
+
+- `post_route_utilization.rpt` for LUT, register, BRAM, and DSP usage
+- `post_route_timing_summary.rpt` for setup/hold timing and WNS
+- `worst_setup_paths.rpt` for the ten worst routed setup paths
+- `critical_path_summary.txt` for worst-path endpoints, delay, logic levels, and slack
+- `post_synth_methodology.rpt`, `methodology.rpt`, and `post_route_drc.rpt` for warnings and design-rule findings
+- `clock_estimate.txt` for a convenient approximate maximum clock frequency
+- `cdc.rpt` for DSP clock-domain crossing analysis
+
+The CPU and DSP currently have separate top-level modules, so they must be
+reported separately until a combined SoC top level is added.
+
+## Building and Programming the FPGA
+
+`scripts/vivado_build.tcl` synthesizes, implements, and writes a bitstream. It
+can also load that bitstream into a board connected over JTAG. A ready-to-use
+CPU constraint file is included for the Digilent Basys 3.
+
+Build the Basys 3 CPU bitstream without programming the board:
+
+```bash
+vivado -mode batch -source scripts/vivado_build.tcl \
+  -tclargs cpu xc7a35tcpg236-1 constraints/basys3_cpu.xdc build
+```
+
+Build it and program a powered, USB-connected Basys 3:
+
+```bash
+vivado -mode batch -source scripts/vivado_build.tcl \
+  -tclargs cpu xc7a35tcpg236-1 constraints/basys3_cpu.xdc program
+```
+
+Build and program an Avnet ZedBoard:
+
+```bash
+# Build the bitstream and require routed timing to pass
+vivado -mode batch -source scripts/zedboard_build.tcl
+
+# Then build and program a powered board connected over JTAG
+vivado -mode batch -source scripts/zedboard_build.tcl -tclargs program
+```
+
+The bitstream and reports are written under `build/vivado/cpu/`. The FPGA SRAM
+configuration is temporary and is lost when power is removed; programming the
+on-board configuration flash is a separate operation.
+
+The ZedBoard flow targets `xc7z020clg484-1`, uses the 100 MHz PL oscillator,
+and maps SW0 to reset and PC bits 27:20 to LD0-LD7. A successful command means
+the CPU inferred at least one physical RAMB primitive and both post-route setup
+and hold timing passed. Use `resume_metrics.txt` for a compact summary, and
+confirm its figures against the authoritative timing and utilization reports
+before putting them on a resume.
+
+For another board, pass its exact Vivado part number and an XDC file that maps
+every top-level port. The CPU ports are `clk`, `sw`, and `debug_pc`; `debug_pc`
+displays PC bits 27:20 on eight user LEDs. The DSP ports are `clk`, `tx_clk`,
+`wl`, `sda`, `fifo_full`, `fifo_empty`, and `result_valid`; the DSP therefore
+needs a board-specific XDC for its I2S pins and status outputs.
+
 ## Current Limitations and Next Steps
 
 

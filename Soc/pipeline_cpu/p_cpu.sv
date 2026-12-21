@@ -124,7 +124,7 @@ registers register_inst(
     .wb_val(wb_value),
     .reg_val1(reg_val1),
     .reg_val2(reg_val2),
-    .debug_led(debug_reg_value)
+    .debug_reg(debug_reg_value)
 );
 
 harzards hazard_inst(

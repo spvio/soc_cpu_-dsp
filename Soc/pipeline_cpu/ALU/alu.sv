@@ -103,35 +103,22 @@ module condition_code(
     output logic        branch_condition
 );
 
-logic [32:0] subs_res;
+logic eq;
+logic lt_signed;
+logic lt_unsigned;
 
-typedef struct packed {
-    logic eq;
-    logic ovrflw;
-    logic carry;
-    logic sign;
-} branch_t;
-
-branch_t cc_ctrl;
-
-always_comb begin : CONTROL_CODE
-    subs_res       = {1'b1, rs1val} - {1'b0, rs2val};
-    cc_ctrl.eq     = (subs_res[31:0] == '0);
-    cc_ctrl.sign   = subs_res[31];
-    cc_ctrl.carry  = !subs_res[32];
-    cc_ctrl.ovrflw = (rs1val[31] ^ rs2val[31]) &
-                     (rs1val[31] ^ subs_res[31]);
-end
+assign eq          = (rs1val == rs2val);
+assign lt_signed   = ($signed(rs1val) < $signed(rs2val));
+assign lt_unsigned = (rs1val < rs2val);
 
 always_comb begin : BRANCH_DECODE   //happens in exc stage
-    branch_condition = 1'b0;
     case (exec_ctrl)
-        3'b000: branch_condition = cc_ctrl.eq;
-        3'b001: branch_condition = !cc_ctrl.eq;
-        3'b100: branch_condition = cc_ctrl.ovrflw ^ cc_ctrl.sign;
-        3'b101: branch_condition = !(cc_ctrl.ovrflw ^ cc_ctrl.sign);
-        3'b110: branch_condition = cc_ctrl.carry;
-        3'b111: branch_condition = !cc_ctrl.carry;
+        3'b000: branch_condition = eq;           // BEQ
+        3'b001: branch_condition = !eq;          // BNE
+        3'b100: branch_condition = lt_signed;    // BLT
+        3'b101: branch_condition = !lt_signed;   // BGE
+        3'b110: branch_condition = lt_unsigned;  // BLTU
+        3'b111: branch_condition = !lt_unsigned; // BGEU
         default: branch_condition = 1'b0;
     endcase
 end

@@ -53,69 +53,33 @@ end
 
 /*---------------*/
 
-logic [1:0] ss;
-wire[31:0] shift;
-always_comb begin : LOAD
-    ss       = ld_addr[1:0] & ld_type;
-end
+logic [15:0] half_sel;
+logic [7:0]  byte_sel;
 
-// Barrel shifter
-mux4_2 inst_0 (
-    .ss(ss),
-    .x(rd_data_b[7:0]),
-    .y(rd_data_b[15:8]),
-    .z(rd_data_b[23:16]),
-    .p(rd_data_b[31:24]),
-    .out(shift[7:0])
-);
+// Select halfword
+assign half_sel = ld_addr[1] ?
+                  rd_data_b[31:16] :
+                  rd_data_b[15:0];
 
-mux4_2 inst_1 (
-    .ss(ss),
-    .x(rd_data_b[15:8]),
-    .y(rd_data_b[23:16]),
-    .z(rd_data_b[31:24]),
-    .p(8'b0),
-    .out(shift[15:8])
-);
-
-mux4_2 inst_2 (
-    .ss(ss),
-    .x(rd_data_b[23:16]),
-    .y(rd_data_b[31:24]),
-    .z(8'b0),
-    .p(8'b0),
-    .out(shift[23:16])
-);
-
-mux4_2 inst_3 (
-    .ss(ss),
-    .x(rd_data_b[31:24]),
-    .y(8'b0),
-    .z(8'b0),
-    .p(8'b0),
-    .out(shift[31:24])
-);    
-
-
+// Select byte
+assign byte_sel = ld_addr[0] ?
+                  half_sel[15:8] :
+                  half_sel[7:0];
 
 always_comb begin : LOAD_EXTEND
     unique case (ld_type)
 
-        BYTE: begin
-            ld_data = {
-                {24{sign_extend & shift[7]}},
-                shift[7:0]
-            };
-        end
+        BYTE: ld_data = {
+            {24{sign_extend & byte_sel[7]}},
+            byte_sel
+        };
 
-        HALF: begin
-            ld_data = {
-                {16{sign_extend & shift[15]}},
-                shift[15:0]
-            };
-        end
+        HALF: ld_data = {
+            {16{sign_extend & half_sel[15]}},
+            half_sel
+        };
 
-        WORD: ld_data = shift;
+        WORD: ld_data = rd_data_b;
 
         default: ld_data = '0;
 

@@ -1,0 +1,9 @@
+# Vivado-generated reports, checkpoints, journals, and temporary state
+/build/
+/.Xil/
+/vivado*.jou
+/vivado*.log
+/vivado*.str
+
+# Simulation waveforms
+*.vcd
