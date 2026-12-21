@@ -96,6 +96,8 @@ mux4_2 inst_3 (
     .out(shift[31:24])
 );    
 
+
+
 always_comb begin : LOAD_EXTEND
     unique case (ld_type)
 

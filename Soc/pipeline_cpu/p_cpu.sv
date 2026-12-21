@@ -102,8 +102,10 @@ memory memory_inst(
     .stall(stall),
     .pc(pc_value),
     .data_address(alu_mem),
+    .receive_address(alu_wb),
     .store_data(store_data_mem),
-    .memory_ctrl(exc_mem_ctrl),
+    .request_ctrl(exc_mem_ctrl),
+    .receive_ctrl(mem_wb_ctrl),
     .ir(ir_fetch),
     .load_data(load_data)
 );

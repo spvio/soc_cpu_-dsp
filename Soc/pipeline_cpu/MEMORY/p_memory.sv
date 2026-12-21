@@ -55,8 +55,10 @@ module memory(
     input  logic        stall,
     input  logic [31:0] pc,
     input  logic [31:0] data_address,
+    input  logic [31:0] receive_address,
     input  logic [31:0] store_data,
-    input  control_t    memory_ctrl,
+    input  control_t    request_ctrl,
+    input  control_t    receive_ctrl,
     output logic [31:0] ir,
     output logic [31:0] load_data
 );
@@ -68,8 +70,8 @@ logic [3:0]  byte_en;
 BRAM bram_inst(
     .clk(clk),
     .stall(stall),
-    .we_a(memory_ctrl.we_a),
-    .we_b(memory_ctrl.we_b),
+    .we_a(request_ctrl.we_a),
+    .we_b(request_ctrl.we_b),
     .addr_a(pc[11:0]),
     .addr_b(data_address[11:0]),
     .w_data_a(32'd0),
@@ -83,10 +85,10 @@ LSU lsu_inst(
     .rd_data_b(rd_data_b),
     .st_addr(data_address),
     .st_data(store_data),
-    .sign_extend(memory_ctrl.sign_extend),
-    .st_type(memory_ctrl.mem_type),
-    .ld_type(memory_ctrl.mem_type),
-    .ld_addr(data_address[1:0]),
+    .sign_extend(receive_ctrl.sign_extend),
+    .st_type(request_ctrl.mem_type),
+    .ld_type(receive_ctrl.mem_type),
+    .ld_addr(receive_address[1:0]),
     .w_data_b(w_data_b),
     .ld_data(load_data),
     .byte_en(byte_en)
