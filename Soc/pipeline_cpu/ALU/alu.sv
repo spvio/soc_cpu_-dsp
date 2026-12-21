@@ -10,7 +10,7 @@ module alu(
     input  logic [31:0] rs1val,
     input  logic [31:0] rs2val,
     output logic [31:0] alu_out,
-    output logic        branch
+    output logic        branch_condition
 );
 
 logic [31:0] val1;
@@ -37,7 +37,7 @@ alu_main alu_main_inst(
 condition_code condition_code_inst(
     .rs1val(rs1val),
     .rs2val(rs2val),
-    .branch(branch),
+    .branch_condition(branch_condition),
     .exec_ctrl(execute_ctrl.func3)
 );
 
@@ -95,11 +95,12 @@ end
 
 endmodule
 
+/*branch execution unit*/
 module condition_code(
     input  logic [2:0]  exec_ctrl,
     input  logic [31:0] rs1val,
     input  logic [31:0] rs2val,
-    output logic        branch
+    output logic        branch_condition
 );
 
 logic [32:0] subs_res;
@@ -122,16 +123,16 @@ always_comb begin : CONTROL_CODE
                      (rs1val[31] ^ subs_res[31]);
 end
 
-always_comb begin : BRANCH_DECODE
-    branch = 1'b0;
+always_comb begin : BRANCH_DECODE   //happens in exc stage
+    branch_condition = 1'b0;
     case (exec_ctrl)
-        3'b000: branch = cc_ctrl.eq;
-        3'b001: branch = !cc_ctrl.eq;
-        3'b100: branch = cc_ctrl.ovrflw ^ cc_ctrl.sign;
-        3'b101: branch = !(cc_ctrl.ovrflw ^ cc_ctrl.sign);
-        3'b110: branch = cc_ctrl.carry;
-        3'b111: branch = !cc_ctrl.carry;
-        default: branch = 1'b0;
+        3'b000: branch_condition = cc_ctrl.eq;
+        3'b001: branch_condition = !cc_ctrl.eq;
+        3'b100: branch_condition = cc_ctrl.ovrflw ^ cc_ctrl.sign;
+        3'b101: branch_condition = !(cc_ctrl.ovrflw ^ cc_ctrl.sign);
+        3'b110: branch_condition = cc_ctrl.carry;
+        3'b111: branch_condition = !cc_ctrl.carry;
+        default: branch_condition = 1'b0;
     endcase
 end
 

@@ -10,10 +10,10 @@ module cpu(
 
 logic rst;
 logic stall;
-logic branch;
+logic branch_condition;
+logic branch_taken;
 
 logic [31:0] pc_value;
-logic [31:0] ir;
 logic [31:0] ir_fetch;
 logic [31:0] execute_ir;
 logic [31:0] memory_ir;
@@ -36,15 +36,11 @@ control_t ir_dec_ctrl;
 control_t dec_exc_ctrl;
 control_t exc_mem_ctrl;
 control_t mem_wb_ctrl;
+control_t fetch_control;
 
 assign debug_pc = pc_value[27:20];
-
-always_ff @(posedge clk) begin : INSTRUCTION_REGISTER
-    if (rst)
-        ir <= 32'd0;
-    else if (!stall)
-        ir <= ir_fetch;
-end
+assign fetch_control = make_fetch_ctrl();
+assign branch_taken = dec_exc_ctrl.isbranch && branch_condition;
 
 always_comb begin : WRITEBACK_SELECT
     case (mem_wb_ctrl.wb_sel)
@@ -64,7 +60,9 @@ pc pc_inst(
     .clk(clk),
     .rst(rst),
     .stall(stall),
-    .fetch_ctrl(FETCH_ctrl),
+    .branch_taken(branch_taken),
+    .fetch_ctrl(fetch_control),
+    .branch_target(alu_result),
     .pc(pc_value)
 );
 
@@ -72,7 +70,8 @@ pipeline pipeline_inst(
     .clk(clk),
     .rst(rst),
     .stall(stall),
-    .ir(ir),
+    .branch_taken(branch_taken),
+    .ir(ir_fetch),
     .pc(pc_value),
     .alu_result(alu_result),
     .execute_store_data(execute_src2),
@@ -93,6 +92,7 @@ pipeline pipeline_inst(
 
 memory memory_inst(
     .clk(clk),
+    .stall(stall),
     .pc(pc_value),
     .data_address(alu_mem),
     .store_data(store_data_mem),
@@ -103,8 +103,8 @@ memory memory_inst(
 
 registers register_inst(
     .clk(clk),
-    .reg1(ir[19:15]),
-    .reg2(ir[24:20]),
+    .reg1(ir_fetch[19:15]),
+    .reg2(ir_fetch[24:20]),
     .we(mem_wb_ctrl.wb),
     .reg_w(writeback_ir[11:7]),
     .wb_val(wb_value),
@@ -113,8 +113,8 @@ registers register_inst(
 );
 
 harzards hazard_inst(
-    .src1(ir[19:15]),
-    .src2(ir[24:20]),
+    .src1(ir_fetch[19:15]),
+    .src2(ir_fetch[24:20]),
     .we_e(dec_exc_ctrl.wb),
     .load_en(dec_exc_ctrl.load_en),
     .reg_e(execute_ir[11:7]),
@@ -144,7 +144,7 @@ alu alu_inst(
     .rs1val(execute_src1),
     .rs2val(execute_src2),
     .alu_out(alu_result),
-    .branch(branch)
+    .branch_condition(branch_condition)
 );
 
 endmodule

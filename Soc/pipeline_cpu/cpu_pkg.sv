@@ -19,11 +19,23 @@ typedef enum logic [1:0] {
     WB_PC4  = 2'b10
 } wb_sel_t;
 
+typedef enum logic[3:0] {
+    ALU_ADD,
+    ALU_SUB,
+    ALU_SLL,
+    ALU_SLT,
+    ALU_SLTU,
+    ALU_XOR,
+    ALU_SRL,
+    ALU_OR,
+    ALU_AND
+}alu_op_t;
+
 typedef struct packed {
     logic       we_a;
     logic       pc_en;
     logic       load_en;
-    logic       branch;
+    logic       isbranch;
     logic       jump;
     logic       we_b;
     data_t      mem_type;
@@ -37,6 +49,10 @@ typedef struct packed {
 } control_t;
 
 localparam control_t NOP_ctrl = '0;
+
+
+
+
 
 function automatic control_t make_fetch_ctrl();
     control_t value;

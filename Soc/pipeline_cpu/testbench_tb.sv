@@ -10,20 +10,44 @@ module testbench();
 logic clk;
 logic sw;
 integer program_address;
+wire [31:0] x10_debug = dut.register_inst.register_file_inst.REGISTERS[10];
+wire [31:0] x11_debug = dut.register_inst.register_file_inst.REGISTERS[11];
 initial     clk = 0;
 
 always  #1   clk = ~clk;    //sake of simplicity of reset 
 
 cpu dut(.clk(clk), .sw(sw));
 initial begin
-    $dumpfile("wave.vcd");
-    $dumpvars(0, testbench);
-
     program_address = 0;
-    if ($test$plusargs("TEST_ST_LD"))
+    if ($test$plusargs("TEST_BRANCH_FLUSH")) begin
+        $dumpfile("branch_flush.vcd");
+        $dumpvars(
+            0,
+            clk,
+            dut.rst,
+            dut.stall,
+            dut.pc_value,
+            dut.ir_fetch,
+            dut.execute_ir,
+            dut.memory_ir,
+            dut.writeback_ir,
+            dut.execute_pc,
+            dut.alu_result,
+            dut.branch_condition,
+            dut.branch_taken,
+            dut.pipeline_inst.flush,
+            x10_debug,
+            x11_debug
+        );
+        test_branch_flush_failure();
+    end else begin
+        $dumpfile("wave.vcd");
+        $dumpvars(0, testbench);
+        if ($test$plusargs("TEST_ST_LD"))
         test_st_ld();
-    else
-        test_flushing();
+        else
+            test_flushing();
+    end
     $finish;
 
 end
@@ -190,7 +214,6 @@ begin
         @(posedge clk);
         if(dut.writeback_ir === instruction) begin
             #1ps;
-            @(posedge clk)
             assert (dut.register_inst.register_file_inst.REGISTERS[expected_rd] === expected_value) begin
                 $display("PASS: x%0d = %0d", expected_rd, expected_value);
                 $display("CYCLE:%d", cycles);
@@ -369,22 +392,41 @@ task automatic test_st_ld();
     join
 endtask 
 
+task automatic test_branch_flush_failure();
+    emit(rv_nop());
+    emit(rv_branch(12, 3, 3, 3'b000));
+    emit(rv_add(10, 10, 4)); // Wrong path: must not update x10.
+    emit(rv_add(11, 11, 4)); // Stale BRAM response: must not update x11.
+    emit(rv_add(20, 20, 1)); // Branch target.
+
+    start();
+    repeat (20) @(posedge clk);
+    #1ps;
+
+    $display("branch flush: x10=%0d (expected 10)", x10_debug);
+    $display("branch flush: x11=%0d (expected 11)", x11_debug);
+    if (x10_debug == 32'd10 && x11_debug == 32'd11)
+        $display("PASS: both wrong-path instructions were flushed");
+    else
+        $display("FAIL: a wrong-path instruction reached writeback");
+endtask
+
 
 
 task automatic test_flushing();
 
     emit(rv_add(1, 1, 2)); //(0-3)
-    emit(rv_branch(4, 1, 3, 3'b000)); //offset shoudl ne 8 (4-7)
-    emit(rv_add(1,1,4)); //(8-b)
-    emit(rv_add(1,1,4)); //(12-15)
-    emit(rv_add(1,1,4));
+    emit(rv_branch(12, 1, 3, 3'b000)); //offset shoudl ne 8 (4-7)
+    emit(rv_add(1,2,6)); //
+    emit(rv_add(1,2,7)); //
+    emit(rv_add(1,2,8)); //start here
     emit(rv_add(1,1,4));
     emit(rv_add(1,1,5));
     emit(rv_add(2,3,4));
     fork 
     start();
     expect_writeback(rv_add(1,1,2), 1, 3);
-    expect_writeback(rv_add(1,1,4), 1, 7);
+    expect_writeback(rv_add(1,1,4), 1, 14);
     //$display("REIGISTER_rs1:%d", dut.pipeline_inst.r_execute[24:20]);
     join
     //$display("REGISTER 1:%d", dut.register_inst.register_file_inst.REGISTERS[1]);

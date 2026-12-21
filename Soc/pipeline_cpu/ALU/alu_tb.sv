@@ -9,7 +9,7 @@ logic [31:0] imm_execute;
 logic [31:0] rs1val;
 logic [31:0] rs2val;
 logic [31:0] alu_out;
-logic        branch;
+logic        branch_condition;
 
 alu dut (
     .execute_pc(execute_pc),
@@ -19,7 +19,7 @@ alu dut (
     .rs1val(rs1val),
     .rs2val(rs2val),
     .alu_out(alu_out),
-    .branch(branch)
+    .branch_condition(branch_condition)
 );
 
 task automatic check_branch(
@@ -33,9 +33,9 @@ begin
     rs1val = lhs;
     rs2val = rhs;
     #1;
-    if (branch !== expected)
+    if (branch_condition !== expected)
         $error("funct3=%b lhs=%h rhs=%h branch=%b expected=%b",
-               funct3, lhs, rhs, branch, expected);
+               funct3, lhs, rhs, branch_condition, expected);
 end
 endtask
 

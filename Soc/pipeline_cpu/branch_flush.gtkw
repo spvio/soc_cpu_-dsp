@@ -1,0 +1,28 @@
+[*] GTKWave Analyzer save file
+[dumpfile] "branch_flush.vcd"
+[timestart] 0
+[size] 1200 800
+[pos] -1 -1
+[treeopen] testbench.
+[treeopen] testbench.dut.
+[sst_width] 240
+[signals_width] 260
+[sst_expanded] 1
+@28
+testbench.clk
+testbench.dut.rst
+testbench.dut.stall
+testbench.dut.pc_value[31:0]
+testbench.dut.ir_fetch[31:0]
+testbench.dut.execute_ir[31:0]
+testbench.dut.memory_ir[31:0]
+testbench.dut.writeback_ir[31:0]
+testbench.dut.execute_pc[31:0]
+testbench.dut.alu_result[31:0]
+testbench.dut.branch_condition
+testbench.dut.branch_taken
+testbench.dut.pipeline_inst.flush
+testbench.x10_debug[31:0]
+testbench.x11_debug[31:0]
+[pattern_trace] 1
+[pattern_trace] 0

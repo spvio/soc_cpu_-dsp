@@ -25,6 +25,6 @@ if(reg_e != 0) begin
     if((src1 == reg_e) && we_e && load_en)      stall = 1'b1;
     else if((src2 == reg_e) && we_e && load_en) stall = 1'b1;
 end 
-
 end
-endmodule 
+
+endmodule

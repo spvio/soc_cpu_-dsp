@@ -6,6 +6,7 @@ module pipeline(
     input  logic        clk,
     input  logic        rst,
     input  logic        stall,
+    input  logic        branch_taken,
     input  logic [31:0] ir,
     input  logic [31:0] pc,
     input  logic [31:0] alu_result,
@@ -29,6 +30,7 @@ logic [31:0] imm_decode;
 logic [31:0] fetch_pc;
 logic [31:0] memory_pc;
 logic [31:0] writeback_pc;
+logic        flush;
 
 assign mem_pc = writeback_pc;
 
@@ -106,11 +108,11 @@ always_comb begin : DECODE
         end
 
         7'h63: begin : BRANCH_B_TYPE
-            ir_dec_ctrl.pc_en  = 1'b1;
-            ir_dec_ctrl.branch = 1'b1;
-            ir_dec_ctrl.func4  = 4'b0000;
-            ir_dec_ctrl.src1   = 1'b0;
-            ir_dec_ctrl.src2   = 1'b0;
+            ir_dec_ctrl.pc_en    = 1'b1;
+            ir_dec_ctrl.isbranch = 1'b1;
+            ir_dec_ctrl.func4    = 4'b0000;
+            ir_dec_ctrl.src1     = 1'b0;
+            ir_dec_ctrl.src2     = 1'b0;
         end
 
         7'h6f: begin : JAL_J_TYPE
@@ -158,6 +160,7 @@ end
 
 always_ff @(posedge clk) begin : PIPELINE_REGISTERS
     if (rst) begin
+        flush           <= 1'b0;
         dec_exc_ctrl    <= NOP_ctrl;
         exc_mem_ctrl    <= NOP_ctrl;
         mem_wb_ctrl     <= NOP_ctrl;
@@ -173,6 +176,8 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         alu_wb          <= 32'd0;
         store_data_mem  <= 32'd0;
     end else begin
+       
+        flush          <= branch_taken;
         exc_mem_ctrl   <= dec_exc_ctrl;
         mem_wb_ctrl    <= exc_mem_ctrl;
         memory_ir      <= execute_ir;
@@ -183,7 +188,17 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         alu_wb         <= alu_mem;
         store_data_mem <= execute_store_data;
 
-        if (stall) begin
+        if (branch_taken || flush) begin
+            dec_exc_ctrl <= NOP_ctrl;
+            execute_ir   <= 32'd0;
+            imm_execute  <= 32'd0;
+            execute_pc   <= 32'd0;
+
+            if (flush)
+                fetch_pc <= pc;
+        end
+
+        else if (stall) begin
             dec_exc_ctrl <= NOP_ctrl;
             execute_ir   <= 32'd0;
             imm_execute  <= 32'd0;

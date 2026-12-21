@@ -7,6 +7,7 @@ import cpu_pkg::*;
 //little endian 
 module BRAM(
     input  logic        clk,
+    input  logic        stall,
     input  logic        we_a, //write enable port a
     input  logic        we_b, //write enable port b
     input  logic[11:0]  addr_a,
@@ -28,7 +29,9 @@ always_ff @(posedge clk) begin
     if(we_a) begin 
         memory[addr_a[11:2]] <= w_data_a;
     end
-    rd_data_a <= memory[addr_a[11:2]];
+    if(!stall) begin
+        rd_data_a <= memory[addr_a[11:2]];
+    end
 end
 
 //Port B(load/store)
@@ -49,6 +52,7 @@ endmodule
 
 module memory(
     input  logic        clk,
+    input  logic        stall,
     input  logic [31:0] pc,
     input  logic [31:0] data_address,
     input  logic [31:0] store_data,
@@ -63,6 +67,7 @@ logic [3:0]  byte_en;
 
 BRAM bram_inst(
     .clk(clk),
+    .stall(stall),
     .we_a(memory_ctrl.we_a),
     .we_b(memory_ctrl.we_b),
     .addr_a(pc[11:0]),
