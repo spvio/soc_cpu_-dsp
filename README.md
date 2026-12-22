@@ -1,9 +1,11 @@
 
 # Context
 
-I started this project before taking computer architecture because I wanted to explore designing a CPU microarchitecture from scratch, without being biased toward standard implementations.
+I started this project before taking computer architecture because I wanted to explore designing a CPU microarchitecture from scratch, without being biased toward standard implementations. Since this processor does not implement exceptions, I chose to update its control state directly in the execute stage rather than waiting until writeback. As a fun side quest, I also integrated a dedicated DSP unit with an FFT. That part of the project taught me a lot about metastability and safely crossing clock domains on an FPGA!
 
-12/21/2026: Update
+#Update - 12/21
+-After taking comparch, I moduralized my code quite a bit, I integrated an LSU unit where it handles sign extension & bit shifting after LOAD, and w/ a STORE it handles setting the correct byte enables.
+
 
 
 ## Key Highlights
@@ -13,7 +15,7 @@ I started this project before taking computer architecture because I wanted to e
 - Conditional branches, `JAL`, and `JALR`
 - Byte, halfword, and word loads and stores
 - Signed and unsigned comparisons and loads
-- Unified dual-port instruction and data memory model
+- 4 KiB of dual-port block RAM for instructions and data
 - I2S stereo receiver with left-channel sample capture
 - Asynchronous FIFO using Gray-code pointer synchronization
 - 256-point radix-2 Stockham FFT
@@ -46,26 +48,21 @@ The current datapath supports:
 
 System instructions, exceptions, interrupts, and privileged architecture are not currently implemented.
 
-### Hazard Handling
+### Dependencies and Forwarding
 
-The forwarding unit compares the execute-stage source registers against destination registers in the EX/MEM and MEM/WB stages.
+In Decode, I check whether the instruction actually uses `rs1` or `rs2` and compare those registers with the destination of a load in Execute. A match stalls the pipeline for one cycle. Writes to `x0` never cause a stall.
 
-```text
-00 = register-file value
-10 = forward from EX/MEM using alu_mem
-01 = forward from MEM/WB using wb_value
-```
+In Execute, each operand can come from the register file, the ALU result in Memory, or the final value in Writeback. If both stages match, Memory wins because it has the newer result. I also use the forwarded operands for addresses and store data.
 
-EX/MEM forwarding has priority because it contains the newest result. The same `src2_fwd` selection is used for ALU operands and store data.
+### Address Generation and Memory
 
-A dependent instruction stalls for one cycle after a load because the loaded value is not available in `alu_mem`. During a stall:
+I use two address generation units (AGUs) in Execute. One adds the immediate to the PC for branches and `JAL`. The other adds it to the forwarded `rs1` for loads, stores, and `JALR`. For `JALR`, I clear the lowest bit of the target.
 
-- The PC holds its value
-- The instruction register holds its value
-- `fetch_pc` holds its value
-- A NOP is inserted into the execute stage
+Instructions and data share 4 KiB of dual-port block RAM (BRAM). Port A fetches instructions while Port B handles loads and stores, so both can happen in the same cycle.
 
-Taken branches and jumps redirect the PC from the execute-stage ALU output and flush younger instructions.
+### Branch Timing
+
+When `branch_taken` goes high in Execute, the PC redirects and the pipeline discards the instruction in Decode. The registered `flush` signal goes high one cycle later to discard the wrong-path instruction already being fetched from BRAM. Jumps use the same timing.
 
 ## Audio DSP Architecture
 -will update soon..
@@ -207,14 +204,31 @@ and hold timing passed. Use `resume_metrics.txt` for a compact summary, and
 confirm its figures against the authoritative timing and utilization reports
 before putting them on a resume.
 
-For another board, pass its exact Vivado part number and an XDC file that maps
-every top-level port. The CPU ports are `clk`, `sw`, and `debug_pc`; `debug_pc`
-displays PC bits 27:20 on eight user LEDs. The DSP ports are `clk`, `tx_clk`,
-`wl`, `sda`, `fifo_full`, `fifo_empty`, and `result_valid`; the DSP therefore
-needs a board-specific XDC for its I2S pins and status outputs.
+## Critical Path
 
-## Current Limitations and Next Steps
+The processor ran successfully on the ZedBoard. With 0.304 ns of setup slack at a 100 MHz target, the estimated maximum clock frequency is about 103 MHz.
+-eventually the goal is to make the higher but this a proof of concept
 
+**Setup timing**
+
+<img src="Soc/pipeline_cpu/fpga/assets/Screenshot%202026-12-21%20190905.png" alt="Vivado setup paths with 0.304 ns of slack on the worst path">
+
+**Critical path schematic**
+
+<img src="Soc/pipeline_cpu/fpga/assets/Screenshot%202026-12-21%20190911.png" alt="Nine logic levels from execute_ir_reg[15] to alu_mem_reg[10]">
+
+**FPGA placement**
+
+<img src="Soc/pipeline_cpu/fpga/assets/Screenshot%202026-12-21%20190322.png" alt="Vivado device view showing CPU placement on the ZedBoard FPGA" width="700">
+
+**CPU utilization**
+
+The [Vivado post-route report](Soc/pipeline_cpu/build/zedboard/post_route_utilization.rpt) shows how much of the ZedBoard FPGA the CPU uses.
+
+<img src="Soc/pipeline_cpu/fpga/assets/Screenshot%202026-12-21%20200607.png" alt="Vivado resource usage by CPU module, including the pipeline, register file and memory">
+
+## Future Plans
+- eventually want to add OoO and Cache + cool graphics(a mini ISA extension)
 
 
 ## Tools
