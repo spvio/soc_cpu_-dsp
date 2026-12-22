@@ -28,6 +28,9 @@ logic [31:0] alu_mem;
 logic [31:0] alu_wb;
 logic [31:0] wb_pc;
 logic [31:0] redirect_target;
+logic [31:0] pc_target;
+logic [31:0] data_address;
+logic [1:0]  load_offset_mem;
 logic [31:0] load_data;
 logic [31:0] load_wb;
 logic [31:0] wb_value;
@@ -47,9 +50,23 @@ assign debug_led = debug_reg_value[7:0];
 assign fetch_control = make_fetch_ctrl();
 assign branch_taken = dec_exc_ctrl.isbranch && branch_condition;
 assign jump_taken = dec_exc_ctrl.jump;
+
+agu pc_agu(
+    .base(execute_pc),
+    .imm(imm_execute),
+    .addr(pc_target)
+);
+
+agu data_agu(
+    .base(execute_src1),
+    .imm(imm_execute),
+    .addr(data_address)
+);
+
+// JALR shares the register-relative adder and clears target bit zero.
 assign redirect_target = (jump_taken && (execute_ir[6:0] == 7'h67))
-                       ? {alu_result[31:1], 1'b0}
-                       : alu_result;
+                       ? {data_address[31:1], 1'b0}
+                       : pc_target;
 
 always_comb begin : WRITEBACK_SELECT
     case (mem_wb_ctrl.wb_sel)
@@ -84,6 +101,8 @@ pipeline pipeline_inst(
     .ir(ir_fetch),
     .pc(pc_value),
     .alu_result(alu_result),
+    .load_offset(data_address[1:0]),
+    .load_offset_mem(load_offset_mem),
     .load_data(load_data),
     .ir_dec_ctrl(ir_dec_ctrl),
     .dec_exc_ctrl(dec_exc_ctrl),
@@ -106,11 +125,10 @@ memory #(
     .clk(clk),
     .stall(stall),
     .pc(pc_value),
-    // BRAM samples the EX request on the same edge that updates alu_mem.
-    .data_address(alu_result),
+    .data_address(data_address),
     .store_data(execute_src2),
     .request_ctrl(dec_exc_ctrl),
-    .receive_address(alu_mem),
+    .receive_offset(load_offset_mem),
     .receive_ctrl(exc_mem_ctrl),
     .ir(ir_fetch),
     .load_data(load_data)

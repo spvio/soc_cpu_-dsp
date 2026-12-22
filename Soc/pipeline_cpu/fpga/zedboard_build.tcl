@@ -34,7 +34,8 @@ set sources [list \
     [file join $cpu_dir REGISTERS register_file.sv] \
     [file join $cpu_dir MEMORY p_memory.sv] \
     [file join $cpu_dir LOAD_STORE LSU.sv] \
-    [file join $cpu_dir ALU alu.sv] \
+    [file join $cpu_dir EXECUTION alu.sv] \
+    [file join $cpu_dir EXECUTION agu.sv] \
     [file join $cpu_dir RST rst.sv]]
 
 foreach required [concat $sources [list $xdc_file $program_file]] {

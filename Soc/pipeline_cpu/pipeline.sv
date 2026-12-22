@@ -10,6 +10,8 @@ module pipeline(
     input  logic [31:0] ir,
     input  logic [31:0] pc,
     input  logic [31:0] alu_result,
+    input  logic [1:0]  load_offset,
+    output logic [1:0]  load_offset_mem,
     input  logic [31:0] load_data,
     output control_t    ir_dec_ctrl,
     output control_t    dec_exc_ctrl,
@@ -190,6 +192,7 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         memory_pc       <= 32'd0;
         writeback_pc    <= 32'd0;
         alu_mem         <= 32'd0;
+        load_offset_mem <= 2'b00;
         alu_wb          <= 32'd0;
         load_wb         <= 32'd0;
     end else begin
@@ -201,6 +204,8 @@ always_ff @(posedge clk) begin : PIPELINE_REGISTERS
         memory_pc      <= execute_pc;
         writeback_pc   <= memory_pc;
         alu_mem        <= alu_result;
+        // Keep the byte offset aligned with the synchronous BRAM response.
+        load_offset_mem <= load_offset;
         alu_wb         <= alu_mem;
         load_wb        <= load_data;
 

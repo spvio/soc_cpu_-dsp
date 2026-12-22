@@ -64,7 +64,7 @@ module memory #(
     input  logic        stall,
     input  logic [31:0] pc,
     input  logic [31:0] data_address,
-    input  logic [31:0] receive_address,
+    input  logic [1:0]  receive_offset,
     input  logic [31:0] store_data,
     input  control_t    request_ctrl,
     input  control_t    receive_ctrl,
@@ -99,7 +99,7 @@ LSU lsu_inst(
     .sign_extend(receive_ctrl.sign_extend),
     .st_type(request_ctrl.mem_type),
     .ld_type(receive_ctrl.mem_type),
-    .ld_addr(receive_address[1:0]),
+    .ld_addr(receive_offset),
     .w_data_b(w_data_b),
     .ld_data(load_data),
     .byte_en(byte_en)

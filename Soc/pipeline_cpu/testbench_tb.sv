@@ -47,6 +47,8 @@ initial begin
             test_st_ld();
         else if ($test$plusargs("TEST_MEM_ALIGNMENT"))
             test_mem_alignment();
+        else if ($test$plusargs("TEST_AGU"))
+            test_agu();
         else if ($test$plusargs("TEST_FW_ST"))
             test_fw_st();
         else if ($test$plusargs("TEST_FW_ALU"))
@@ -397,6 +399,30 @@ task automatic test_st_ld();
     expect_writeback(rv_add(1,6,7), 1, 26);
     join
 endtask 
+
+task automatic test_agu();
+    emit(addi(5, 0, 260));
+    emit(rv_sw(7, 5, -4)); // Forward x5 into the store address.
+    emit(rv_lw(6, 5, -4));
+    emit(rv_jal(8, 12));   // PC 12 -> 24, link 16
+    emit(rv_sw(0, 0, 256));
+    emit(rv_sw(0, 0, 256));
+    emit(addi(9, 0, 45));
+    emit({12'hffc, 5'd9, 3'b000, 5'd10, 7'h67}); // JALR (45 - 4) & ~1 = 40
+    emit(rv_sw(0, 0, 256));
+    emit(rv_sw(0, 0, 256));
+    emit(addi(11, 0, 99));
+    emit(rv_jal(0, 0));
+    start();
+    repeat (50) @(posedge clk);
+    if (dut.memory_inst.bram_inst.memory[64] !== 32'd7 ||
+        dut.register_inst.register_file_inst.REGISTERS[6] !== 32'd7 ||
+        dut.register_inst.register_file_inst.REGISTERS[8] !== 32'd16 ||
+        x10_debug !== 32'd32 || x11_debug !== 32'd99 ||
+        dut.pc_value[0] !== 1'b0)
+        $fatal(1, "AGU address, jump link or wrong-path store mismatch");
+    $display("PASS: forwarded addresses, negative offsets, JAL and JALR");
+endtask
 
 task automatic test_mem_alignment();
     dut.memory_inst.bram_inst.memory[64] = 32'h80fe7f01;
